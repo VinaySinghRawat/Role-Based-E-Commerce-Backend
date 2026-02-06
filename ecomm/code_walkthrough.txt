@@ -1,0 +1,210 @@
+================================================================================
+COMPLETE CODE WALKTHROUGH & WORKFLOW GUIDE
+================================================================================
+
+This document provides a detailed explanation of every file in the project and describes how they work together to form a secure E-Commerce backend.
+
+================================================================================
+PART 1: FILE-BY-FILE EXPLANATION
+================================================================================
+
+--------------------------------------------------------------------------------
+PACKAGE: com.ecomm.app.ecomm
+--------------------------------------------------------------------------------
+
+1. EcommApplication.java
+   - Purpose: The entry point of the Spring Boot application.
+   - Line 1: Package declaration.
+   - Lines 3-4: Unused imports (can be cleaned).
+   - Line 6: `@SpringBootApplication`: This single annotation enables Auto-Configuration, Component Scan (finding your beans), and Configuration support.
+   - Line 7: Main class definition.
+   - Line 10: `SpringApplication.run(...)`: This static method launches the application, starts the embedded Tomcat server, and initializes the Spring Context.
+
+--------------------------------------------------------------------------------
+PACKAGE: com.ecomm.app.ecomm.entity (DATABASE MODELS)
+--------------------------------------------------------------------------------
+
+2. Role.java (Enum)
+   - Purpose: Defines the available user roles.
+   - `ROLE_USER`: Standard access.
+   - `ROLE_ADMIN`: Privileged access (managing products/orders).
+
+3. User.java
+   - Purpose: Represents a registered user in the `users` table.
+   - `@Entity`: Marks this class for JPA tracking.
+   - `@Table(name="users")`: Maps to the SQL table.
+   - Fields: `id` (Primary Key), `username`, `email`, `password`.
+   - `@ElementCollection`: Creates a separate table `user_roles` to store the set of roles for each user (One-to-Many relationship handled as a collection).
+   - `@Builder.Default`: Ensures the `roles` set is initialized to an empty Set, avoiding NullPointerException.
+
+4. Product.java
+   - Purpose: Represents an item for sale.
+   - Fields: `name`, `price`, `stockQuantity`, `imageUrl`.
+   - `@ManyToOne`: Links to `Category`. Many products can belong to One Category.
+
+5. Category.java
+   - Purpose: Represents a product category (e.g., "Electronics").
+   - Field `name`: Unique identifier for the category.
+
+6. Cart.java
+   - Purpose: Represents a user's shopping basket.
+   - `@OneToOne`: Each User has exactly One Cart.
+   - `@OneToMany(mappedBy="cart")`: One Cart has Many CartItems.
+   - `addItem / removeItem`: Helper methods to manage the bidirectional relationship in Java objects.
+
+7. CartItem.java
+   - Purpose: A specific product inside a cart.
+   - `@ManyToOne`: Links to the parent `Cart`.
+   - `@ManyToOne`: Links to the `Product` being purchased.
+   - `quantity`: How many of that product.
+
+8. Order.java
+   - Purpose: Represents a finalized purchase.
+   - Fields: `orderDate`, `totalAmount`, `status` (PENDING/COMPLETED).
+   - `@OneToMany`: Contains a list of `OrderItem`s.
+
+9. OrderItem.java
+   - Purpose: An immutable record of an item in a past order.
+   - Note: We store `price` here explicitly. This preserves the price *at the time of purchase*, even if the Product price changes later.
+
+--------------------------------------------------------------------------------
+PACKAGE: com.ecomm.app.ecomm.repository (DATA ACCESS)
+--------------------------------------------------------------------------------
+
+10. UserRepository.java
+    - Extends `JpaRepository<User, Long>`.
+    - `findByUsername(String username)`: Spring Data automatically generates the SQL query `SELECT * FROM users WHERE username = ?`.
+    - `existsByUsername(...)`: Returns boolean if user exists.
+
+11. ProductRepository.java / CategoryRepository.java
+    - Standard repositories to perform CRUD (Save, FindAll, Delete) on products and categories.
+
+12. CartRepository.java
+    - `findByUserId(Long userId)`: Custom method to find the cart belonging to a specific user.
+
+13. OrderRepository.java
+    - `findByUserId(...)`: Fetches all orders for a specific user history.
+
+--------------------------------------------------------------------------------
+PACKAGE: com.ecomm.app.ecomm.security (AUTHENTICATION & JWT)
+--------------------------------------------------------------------------------
+
+14. SecurityConfig.java
+    - Purpose: The central security configuration.
+    - `filterChain(HttpSecurity http)`:
+      - Disables CSRF (since we use statless JWT).
+      - Sets Session Policy to `STATELESS` (No JSESSIONID).
+      - `authorizeHttpRequests`: Defines public URLs (`/auth/**`, `/products/**`) and private ones (`/cart/**`).
+      - `addFilterBefore(...)`: Inserts our custom `JwtAuthenticationFilter` before the standard UsernamePasswordAuthenticationFilter.
+    - `passwordEncoder()`: Returns `BCryptPasswordEncoder` for hashing passwords.
+
+15. JwtUtils.java
+    - Purpose: Handles low-level JWT creation and validation.
+    - `generateJwtToken`: 
+      1. Creates Header (HS256).
+      2. Creates Payload (subject=username, exp=time).
+      3. Signs (Header + "." + Payload) using HMAC-SHA256 and the Secret Key.
+    - `validateJwtToken`: Decodes the token, re-calculates the signature, and compares it with the one in the token. Also checks expiration.
+    - `getUserNameFromJwtToken`: Extracts the username from the payload JSON.
+
+16. JwtAuthenticationFilter.java
+    - Purpose: Intercepts every HTTP request.
+    - Logic:
+      1. Get `Authorization` header.
+      2. If starts with "Bearer ", extract token.
+      3. Call `jwtUtils.validateJwtToken()`.
+      4. If valid, load user details and set `SecurityContextHolder.getContext().setAuthentication(...)`.
+      5. This tells Spring "This user is logged in".
+
+17. CustomUserDetailsService.java
+    - Purpose: Bridges logic between our Database (`User` entity) and Spring Security (`UserDetails` interface).
+    - `loadUserByUsername`: Fetches `User` from DB, and creates a Spring Security `User` object with authorities (roles).
+
+--------------------------------------------------------------------------------
+PACKAGE: com.ecomm.app.ecomm.dto (DATA TRANSFER OBJECTS)
+--------------------------------------------------------------------------------
+
+18. AuthDto.java
+    - Contains static inner classes `LoginRequest` (username, password), `SignupRequest` (username, email, password, role), and `JwtResponse`. 
+    - Purpose: Ensures API request/response structures are decoupled from internal Database Entities.
+
+--------------------------------------------------------------------------------
+PACKAGE: com.ecomm.app.ecomm.service (BUSINESS LOGIC)
+--------------------------------------------------------------------------------
+
+19. AuthService.java
+    - `registerUser`: Checks if username exists, encodes password, creates User entity, saves to DB.
+    - `authenticateUser`: Uses `authenticationManager` to verify credentials. If successful, generates JWT token.
+
+20. ProductService.java
+    - Encapsulates logic for creating, updating, and fetching products. 
+    - E.g., `updateProduct`: Fetches existing, updates fields, saves.
+
+21. CartService.java
+    - `getCart`: Fetches a user's cart; if none exists, creates a new one.
+    - `addToCart`: Checks if item exists in cart -> increments quantity. If not -> adds new item. Handles inventory checks (optional but recommended).
+
+22. OrderService.java
+    - `checkout`:
+      - **Transactional**: This is critical.
+      1. Get Cart.
+      2. Create Order.
+      3. Move items from Cart to OrderItems.
+      4. Save Order.
+      5. Empty Cart.
+      - If any step fails, the entire order is rolled back.
+
+--------------------------------------------------------------------------------
+PACKAGE: com.ecomm.app.ecomm.controller (API ENDPOINTS)
+--------------------------------------------------------------------------------
+
+23. AuthController.java
+    - `@PostMapping("/login")`, `@PostMapping("/register")`.
+    - Delegates to `AuthService`.
+
+24. ProductController.java
+    - Public: `getAllProducts`.
+    - Admin: `createProduct` (Protected by `@PreAuthorize("hasRole('ADMIN')")`).
+
+25. CartController.java
+    - User specific endpoints to view/modify their own cart.
+
+26. OrderController.java
+    - `checkout`: Endpoint to finalize purchase.
+    - `getMyOrders`: View history.
+
+================================================================================
+PART 2: WORKFLOW EXPLANATION
+================================================================================
+
+SCENARIO 1: USER REGISTRATION & LOGIN
+1. User sends POST `/api/auth/register` with JSON (username, password).
+2. `AuthController` calls `AuthService`.
+3. `AuthService` hashes password (BCrypt) and saves User to MySQL.
+4. User sends POST `/api/auth/login`.
+5. `SecurityConfig` allows this (permitAll).
+6. `AuthService` verifies credentials. If valid, `JwtUtils` signs a Token.
+7. Server responds with `{ "token": "ey..." }`.
+8. Client (App/Browser) saves this token.
+
+SCENARIO 2: ADDING TO CART (Protected Route)
+1. User sends POST `/api/cart/add?productId=1` with Header `Authorization: Bearer <token>`.
+2. Request hits `JwtAuthenticationFilter`.
+3. Filter validates token signature.
+4. Filter extracts username "john" and tells Spring Security "John is logged in".
+5. Request proceeds to `CartController`.
+6. `CartController` calls `CartService`.
+7. `CartService` finds John's ID, looks up his Cart, adds the product, and saves.
+8. Response 200 OK.
+
+SCENARIO 3: CHECKOUT
+1. User sends POST `/api/orders/checkout` with Token.
+2. `JwtAuthenticationFilter` validates user.
+3. `OrderController` calls `OrderService.checkout()`.
+4. `OrderService` opens a Database Transaction.
+5. It converts the Cart contents into a permanent Order record.
+6. It deletes the items from the Cart.
+7. Transaction commits (writes to DB).
+8. User receives Order Confirmation.
+
+This modular structure ensures that Security, Data, and Business Logic are completely separated, making the app scalable and easier to test.

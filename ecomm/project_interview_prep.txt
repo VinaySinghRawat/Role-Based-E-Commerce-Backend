@@ -1,0 +1,384 @@
+================================================================================
+PART 1: PROJECT INTRODUCTION & MOTIVATION
+================================================================================
+
+Introduction:
+"This project is a high-performance, role-based E-Commerce backend designed to master the intricacies of modern Spring Security without relying on heavy external abstractions. Driven by the need to understand the core mechanics of stateless authentication, I engineered a custom JWT implementation using standard Java cryptography to secure RESTful endpoints across User and Admin workflows. Unlike generic starter projects, this system leverages a strictly layered Service-Repository architecture, robust Exception handling, and efficient JPA relationship mappings (One-to-Many, Many-to-Many), simulating a real-world, production-ready environment capable of handling complex Order and Cart management scenarios securely."
+
+Why This Project? (Motivation):
+"I wanted to build something that goes beyond 'Hello World' tutorials. Most tutorials use starter libraries for everything, hiding how things work. I built this to prove I understand how to implement Security filters, manage State without Sessions (Stateless), and handle complex database relationships manually. It bridges the gap between theoretical knowledge and practical application."
+
+Differentiation:
+1. Custom JWT Implementation: Instead of using 'jjwt' or 'auth0', I wrote the cryptographic signing logic using 'javax.crypto.Mac', demonstrating deep knowledge of how tokens are actually signed and validated.
+2. Architecture: Strict separation of concerns (DTOs vs Entities) preventing data leakage.
+3. Modern Stack: Built on Java 21 and strict Spring Boot 3 standards, avoiding deprecated WebSecurityConfigurerAdapter patterns.
+
+Tech Stack Used:
+- Backend: Java 21, Spring Boot 3
+- Security: Spring Security 6, Custom JWT (HmacSHA256)
+- Database: MySQL, Spring Data JPA (Hibernate)
+- Tools: Maven, Lombok, Postman, Swagger UI
+
+================================================================================
+PART 2: RESUME ENTRY (Copy-Paste Ready)
+================================================================================
+
+Role-Based E-Commerce Backend System
+- Developed a secure, scalable REST API using Spring Boot 3, implementing a custom JWT authentication system without external dependencies to ensure lightweight, stateless security.
+- Engineered a robust Role-Based Access Control (RBAC) model for Admin/User workflows, managing complex entity relationships (Orders, Carts, Products) via Spring Data JPA.
+- Optimized database performance and data integrity using MySQL transactions and strict DTO-Entity mapping, reducing API latency and preventing over-fetching.
+
+Technologies: Java 21, Spring Boot 3, Spring Security 6, MySQL, Hibernate, REST APIs, Git, Maven.
+
+================================================================================
+PART 3: DETAILED INTERVIEW QUESTIONS & ANSWERS (100+)
+================================================================================
+
+---------------------------
+SECTION A: PROJECT SPECIFIC
+---------------------------
+
+Q1: Tell me about the architecture of your application.
+A: It follows a standard Layered Architecture:
+   1. Controller Layer: Handles HTTP requests/responses (e.g., AuthController).
+   2. Service Layer: Contains business logic (e.g., AuthService, OrderService).
+   3. Repository Layer: Interfaces with the Database (Spring Data JPA).
+   4. Entity/Domain Layer: Represents DB tables.
+   5. Security Layer: Intercepts requests for Authentication/Authorization.
+
+Q2: Why did you implement JWT manually? Isn't that risky?
+A: I used standard Java 'javax.crypto' libraries which are secure. I did this to understand the underlying mechanics of HMAC signing and Base64 encoding. It removes dependency bloat and proves I understand what a token actually consists of (Header, Payload, Signature) rather than just calling 'generate()'.
+
+Q3: How does your Authentication flow work?
+A: 1. User sends LoginRequest (username/pass). 2. AuthController calls AuthenticationManager. 3. Manager checks DB via CustomUserDetailsService. 4. If valid, my JwtUtils generates a signed token. 5. Token is returned to user.
+
+Q4: How do you handle Role-Based Access?
+A: I use Spring Security's Method Security. I annotate Controllers with `@PreAuthorize("hasRole('ADMIN')")`. The `SecurityConfig` also enables `@EnableMethodSecurity`. The User entity has a Set of Roles, which are converted to `GrantedAuthority` objects in the `CustomUserDetailsService`.
+
+Q5: Explain the database relationship between User and Cart.
+A: It is a One-to-One relationship. One User has exactly one Cart. I enforce this in the logic: when a user adds an item, I check if a cart exists; if not, I create one linked to their ID.
+
+Q6: How do you handle Passwords?
+A: Passwords are NEVER stored in plain text. I use `BCryptPasswordEncoder` bean defined in `SecurityConfig`. When a user registers, the password is encoded before saving. During login, the AuthenticationManager matches the raw input against the hashed DB password.
+
+Q7: What happens if I try to access an Admin endpoint as a User?
+A: The `SecurityFilterChain` or the `@PreAuthorize` annotation intercepts the request. Since the User's `Authentication` object in the SecurityContext only has `ROLE_USER`, the AccessDecisionManager denies the request and throws a `403 Forbidden` error.
+
+Q8: How does the Cart checkout process work?
+A: It's transactional. 1. Retrieve the User's Cart. 2. Create a new Order entity. 3. Copy CartItems to OrderItems. 4. Calculate Total. 5. Save Order. 6. Clear Cart. All this happens in one `@Transactional` method in `OrderService` to ensure no data is lost if step 5 fails.
+
+Q9: Why use DTOs (Data Transfer Objects)? Why not expose Entities?
+A: Using Entities directly exposes the DB schema and can lead to infinite recursion in JSON (Circular dependencies like Parent -> Child -> Parent). DTOs allow me to control exactly what data is sent to the client (e.g., hiding password fields) and what is accepted.
+
+Q10: How did you configure Swagger UI?
+A: I added the `springdoc-openapi` dependency. Since I'm using Spring Security, I had to explicitly permit access to `/swagger-ui/**` and `/v3/api-docs/**` in the `SecurityFilterChain` so unauthenticated users can view the docs.
+
+---------------------------
+SECTION B: SPRING BOOT & CORE
+---------------------------
+
+Q11: What is Spring Boot?
+A: An extension of the Spring Framework that simplifies setup. It provides "Starters" for dependencies, "Auto-configuration" to guess beans based on classpath, and an embedded server (Tomcat).
+
+Q12: What is Inversion of Control (IoC)?
+A: Typically, code calls libraries. In IoC, the framework (Spring) calls your code. The Spring Container manages the lifecycle of objects (Beans) and injects them where needed.
+
+Q13: What is Dependency Injection (DI)?
+A: It's how IoC is achieved. Instead of `new Service()`, I let Spring inject an instance using `@Autowired` or Constructor Injection. This makes code loosely coupled and testable.
+
+Q14: Explain the @SpringBootApplication annotation.
+A: It is a combination of three:
+   1. `@Configuration`: Marks class as a source of bean definitions.
+   2. `@EnableAutoConfiguration`: Tells Spring to start adding beans based on classpath settings.
+   3. `@ComponentScan`: Tells Spring to look for other components/configs in the current package.
+
+Q15: What is the difference between @Controller and @RestController?
+A: `@Controller` is for returning Views (HTML/JSP). `@RestController` is for returning Data (JSON/XML). `@RestController` includes `@Controller` and `@ResponseBody`.
+
+Q16: Usage of @Autowired?
+A: Used for automatic dependency injection. Spring looks for a Bean of that type and injects it. Constructor injection is preferred over Field injection in modern Spring.
+
+Q17: What is the Application Context?
+A: The central container in Spring. It instantiates, constructs, and manages the lifecycle of Beans.
+
+Q18: How do you handle exceptions in Spring Boot?
+A: Using `@ControllerAdvice` and `@ExceptionHandler`. This allows a global way to catch specific exceptions (like `UserNotFound`) and return a clean HTTP response (404/400) instead of a stack trace.
+
+Q19: What is the difference between application.properties and application.yml?
+A: Just syntax. Properties is key=value. YAML is hierarchical/indentation-based. Both configure the app settings.
+
+Q20: How does Spring Boot know where your main class is?
+A: It looks for the class with `public static void main` and `@SpringBootApplication`. The package of this class defines the "root" for component scanning.
+
+Q21: What is a Bean Scope? Default scope?
+A: Scope defines how many instances of a Bean are created. Default is `Singleton` (one per container). Others: `Prototype` (new every time), `Request`, `Session`.
+
+Q22: Why did you use Constructor Injection in some places?
+A: It ensures that required dependencies are not null, makes the class immutable, and is easier to test with mocks (no reflection needed).
+
+Q23: What means @Service, @Repository, @Component?
+A: All are Stereotypes.
+   - `@Component`: Generic bean.
+   - `@Service`: Holds business logic (transaction boundaries).
+   - `@Repository`: Holds data access logic (catches DB exceptions).
+
+Q24: What is the difference between @RequestMapping and @GetMapping?
+A: `@GetMapping` is a shortcut for `@RequestMapping(method = RequestMethod.GET)`. It's cleaner.
+
+Q25: How to run a Spring Boot app on a different port?
+A: Add `server.port=9090` in `application.properties`.
+
+Q26: What is a "Starter" dependency?
+A: A set of convenient dependency descriptors. E.g., `spring-boot-starter-web` pulls in Tomcat, Spring MVC, Jackson, etc., so you don't have to manually effectively version manage them.
+
+Q27: What is Actuator?
+A: A Spring Boot module that provides production-ready features like monitoring, metrics, and health checks (`/actuator/health`).
+
+Q28: How do you reload changes without restarting server?
+A: Using `spring-boot-devtools` dependency. It provides LiveReload and automatic restart on classpath changes.
+
+Q29: What is Profiles in Spring?
+A: A way to segregate parts of logic/config. You can have `application-dev.properties` and `application-prod.properties`. Use `spring.profiles.active=dev`.
+
+Q30: Explain how Spring Boot runs?
+A: `SpringApplication.run()` creates the ApplicationContext, performs Component Scan, starts the Embedded Tomcat, and deploys the app on localhost:8080.
+
+---------------------------
+SECTION C: SECURITY & JWT
+---------------------------
+
+Q31: What is Spring Security?
+A: A powerful framework for Authentication (Who are you?) and Authorization (What can you do?). It relies on a chain of Servlet Filters.
+
+Q32: Explain the SecurityFilterChain.
+A: It is a list of filters that every Request passes through. Examples: `CorsFilter` -> `CsrfFilter` -> `UsernamePasswordAuthFilter` -> `MyCustomJwtFilter`. If a request fails a filter, it is rejected.
+
+Q33: What is the difference between Authentication and Authorization?
+A: Authentication = verifying identity (Login). Authorization = verifying access rights (Admin vs User).
+
+Q34: Why do we need stateless authentication in REST?
+A: REST APIs should be stateless. The server shouldn't remember the user status (Session). Each request must carry credentials (Token) so the server can scale horizontally without sharing session memory.
+
+Q35: Explain your custom JwtAuthenticationFilter.
+A: It extends `OncePerRequestFilter`. It:
+   1. Extracts the "Authorization" header.
+   2. Parses the Bearer Token.
+   3. Validates signature using `JwtUtils`.
+   4. If valid, extracts Username and sets the `SecurityContext` so Spring knows the user is logged in for THIS request.
+
+Q36: What is the structure of a JWT?
+A: Three parts led by dots (Header.Payload.Signature).
+   - Header: Algo type (HS256).
+   - Body/Payload: Claims (Subject, Expiration, Roles).
+   - Signature: Hash of Header + Body + Secret Key.
+
+Q37: Why do you need a Secret Key?
+A: The secret key is used to SIGN the token. The server knows the secret. If a hacker tries to change the payload (e.g., set role to Admin), the hash won't match the signature because they don't have the secret key to generate a valid new signature.
+
+Q38: What means @EnableWebSecurity?
+A: It signals Spring to apply the class configuration to the global WebSecurity. Typically loads the `SpringSecurityFilterChain`.
+
+Q39: What is CSRF? Why disable it?
+A: Cross-Site Request Forgery. It attacks Session-based apps by tricking a browser to send a request with cookies. Since we use JWT (Headers), the browser doesn't automatically send credentials for us, so CSRF is not a threat. We disable it for Stateless REST APIs.
+
+Q40: What is CORS?
+A: Cross-Origin Resource Sharing. Browser blocks JS requests from one domain (localhost:3000) to another (localhost:8080). We must enable CORS on backend to allow the Frontend to talk to it.
+
+Q41: What is BCrypt?
+A: A password hashing function. It uses "salting" so that `password123` creates a different hash every time. This prevents Rainbow Table attacks.
+
+Q42: What is the UserDetails interface?
+A: Spring Security's standard way to understand a "User". It has methods like `getUsername()`, `getPassword()`, `getAuthorities()`. My `CustomUserDetailsService` converts my DB Entity `User` into this `UserDetails`.
+
+Q43: What is GrantedAuthority?
+A: Represents a permission or role (e.g., `ROLE_ADMIN`). The `SecurityContext` holds a list of these for the current user.
+
+Q44: What is the SecurityContextHolder?
+A: A static storage that holds the details of the currently authenticated user. It is ThreadLocal (unique per request thread).
+
+Q45: Why is Authorization header "Bearer ..."?
+A: "Bearer" means "give access to the bearer of this token". It's a standard scheme for OAuth/JWT.
+
+Q46: How do you test security?
+A: I use Postman to send requests without tokens (should fail 401) and with tokens (should pass 200). I also test Admin endpoints with User tokens (should fail 403).
+
+Q47: Can I logout with JWT?
+A: Technically no, because the server is stateless. The client just deletes the token. To enforce logout server-side, you'd need a "Blacklist" (Redis) to invalidate tokens before expiration.
+
+Q48: What is Method Security?
+A: Using annotations like `@PreAuthorize` on methods directly, rather than defining paths in `SecurityConfig`. It's more granular.
+
+Q49: What is the dependency 'spring-boot-starter-security'?
+A: It adds Spring Security, AOP, and related libraries to the classpath.
+
+Q50: What happens if the JWT expires?
+A: My validate method checks the `exp` claim. If current time > exp, it returns false. The Filter then doesn't set authentication. Spring Security sees an anonymous user and throws 401 Unauthorized for protected routes.
+
+---------------------------
+SECTION D: JPA & DATABASE
+---------------------------
+
+Q51: What is JPA?
+A: Java Persistence API. A specification for ORM (Object Relational Mapping). It defines how Java Objects map to DB Tables.
+
+Q52: What is Hibernate?
+A: The implementation of JPA. Spring Data JPA uses Hibernate under the hood to generate SQL queries.
+
+Q53: What is Spring Data JPA?
+A: A layer on top of JPA that reduces boilerplate. It gives us `JpaRepository` so we don't have to write `EntityManager.persist()` manually.
+
+Q54: What is Lazy vs Eager loading?
+A: 
+   - Eager: Loads child data immediately with parent (e.g., User + Roles).
+   - Lazy: Loads child data only when accessed (preventing memory usage).
+   - I used EAGER for Roles because I always need roles to authenticate.
+
+Q55: What is the N+1 problem?
+A: When you fetch 1 List of Parents, and then iterate to fetch Children. Result = 1 Select (Parents) + N Selects (Children). Fixed by using `JOIN FETCH` or EntityGraphs.
+
+Q56: Explain @Entity?
+A: Marks a POJO as a Database Table.
+
+Q57: Explain @Id and @GeneratedValue?
+A: `@Id` marks the Primary Key. `@GeneratedValue(strategy = IDENTITY)` means use MySQL AUTO_INCREMENT.
+
+Q58: What is @Transactional?
+A: Ensures atomic operations. If an exception occurs inside the method, all DB changes are Rolled Back. If successful, they are Committed. Crucial for my `checkout()` method.
+
+Q59: What is @OneToMany?
+A: Relationship where One Parent has Many Children. E.g., One Cart -> Many CartItems.
+
+Q60: What happens if I delete a Cart with CascadeType.ALL?
+A: All associated CartItems are also deleted from the database automatically.
+
+Q61: Why establish bidirectional mapping?
+A: To allow navigation both ways (Order -> Items AND Item -> Order). It helps in complex queries but keeps code complex.
+
+Q62: What is the difference between CrudRepository and JpaRepository?
+A: `JpaRepository` extends `CrudRepository` and adds JPA-specific methods like `flush()`, `saveAndFlush()`, and pagination/sorting support.
+
+Q63: How to write a custom query?
+A: Use `@Query("SELECT u FROM User u WHERE u.email = ?1")` or use distinct Method Names like `findByEmail(String email)`.
+
+Q64: What is `Optional<T>` return type?
+A: Used in Repository methods (like `findById`). It forces the developer to handle the "Not Found" case using `.orElseThrow()` or `.isPresent()`, avoiding NullPointerExceptions.
+
+Q65: How do you handle database migrations?
+A: Currently using `ddl-auto=update` for dev. In production, I would use Flyway or Liquibase.
+
+Q66: Database Normalization?
+A: Designing tables to minimize redundancy. My schema is normalized (Users, Products, Orders separate tables with Foreign Keys).
+
+Q67: What is a Foreign Key?
+A: A field that links to the Primary Key of another table. `user_id` in `orders` table is a FK.
+
+Q68: What is Dirty Checking?
+A: Hibernate feature. If you load an object in a Transaction, modify it, and close transaction, Hibernate detects changes and automatically issues an UPDATE query. No need to call `save()` explicitly.
+
+Q69: What is the dialect?
+A: `MySQLDialect`. Tells Hibernate how to generate SQL specific to MySQL (since Oracle/Postgres SQL is slightly different).
+
+Q70: How do you optimize DB performance?
+A: Indexing columns (username, email), using Lazy loading, pagination (`PageRequest`), and avoiding select * queries via DTO Projections.
+
+---------------------------
+SECTION E: JAVA CORE (Related to Project)
+---------------------------
+
+Q71: Features of Java 21 used?
+A: I could use Record classes for DTOs (immutable data carriers). `var` syntax for local variables. Text Blocks (though not used heavily here).
+
+Q72: Difference between Abstract Class and Interface?
+A: Interface (like `UserService`) defines contract. Abstract class provides base implementation. Java 8+ interfaces can have default methods.
+
+Q73: What is a Stream API?
+A: Used in my `OrderService` to map `CartItem` list to `OrderItem` list. `stream().map().collect()`. It's functional style coding.
+
+Q74: What is Lambda Expression?
+A: Concise way to implement functional interfaces. Used in SecurityConfig: `.csrf(csrf -> csrf.disable())`.
+
+Q75: Checked vs Unchecked Exceptions?
+A: checked (IOException) must be handled. Unchecked (RuntimeException) typically represent bugs. I mostly use RuntimeExceptions (`UserNotFoundException`) so clean global handling is possible.
+
+Q76: Difference between == and .equals()?
+A: `==` compares references (memory address). `.equals()` compares content. Always use `.equals()` for Strings/Objects.
+
+Q77: Why is String immutable?
+A: Security, Caching, Concurrency.
+
+Q78: What is the purpose of Maven?
+A: Build automation tool. Manages dependencies (pom.xml), compilation, testing, and packaging (JAR/WAR).
+
+Q79: Lifecycle of a Maven build?
+A: validate -> compile -> test -> package -> verify -> install -> deploy.
+
+Q80: What is Lombok?
+A: Library that generates boilerplate code (Getters/Setters/Constructors) at compile time via annotations (`@Data`, `@Builder`). Reduces code noise.
+
+---------------------------
+SECTION F: SCENARIO BASED & ARCHITECTURE
+---------------------------
+
+Q81: How would you scale this application?
+A: Horizontal scaling. Run multiple instances of this Spring Boot app behind a Load Balancer (Nginx). Since authentication is Stateless (JWT), any instance can handle any request. Database would need Read Replicas.
+
+Q82: How to handle High Traffic?
+A: Implement Caching (Redis) for Products list. Use Pagination for large lists. Optimize DB queries. Rate Limiting.
+
+Q83: A user says they can't login. How do you debug?
+A: Check logs. Check if 401 (Wrong password) or 403 (Access denied). Verify if User exists in DB. Check if Token is expired.
+
+Q84: Why separate Controller and Service?
+A: Separation of Concerns. Controller handles Web logic (HTTP codes, JSON). Service handles Business logic. This allows Service to be reused or tested independently of the Web layer.
+
+Q85: How to handle concurrent access to stock?
+A: Optimistic Locking (`@Version` column) or Pessimistic Locking (`SELECT FOR UPDATE`) to prevent two users buying the last item simultaneously.
+
+Q86: What is a Microservice vs Monolith?
+A: This project is a Modular Monolith. Microservices break this into `AuthService`, `ProductService` as separate deployable apps communicating via HTTP/Kafka.
+
+Q87: Benefits of this Monolith?
+A: Simple deployment, easier debugging, simple transactions, no network latency between calls.
+
+Q88: How to secure the API documentation?
+A: Currently public. In prod, I would protect endpoints behind Basic Auth or allow only internal IPs.
+
+Q89: How to deploy this?
+A: `mvn clean package` -> Produces JAR. Run `java -jar app.jar` on an EC2 instance or specialized PaaS like Render/Railway.
+
+Q90: What is CI/CD?
+A: Continuous Integration/Deployment. GitHub Actions runs tests on push, builds JAR, and automatically pushes to Cloud Server.
+
+Q91: How to validate input data?
+A: Use `@Valid` and JSR-380 annotations (`@NotNull`, `@Email`, `@Size`) on DTOs.
+
+Q92: What if the Database server goes down?
+A: The calls will throw `JDBCConnectionException`. The Global Exception Handler should catch this and return a 503 Service Unavailable.
+
+Q93: Difference between PUT and PATCH?
+A: PUT replaces the whole resource. PATCH updates partial fields.
+
+Q94: What is Idempotency?
+A: Performing an operation multiple times has same effect as once. GET/PUT/DELETE should be idempotent. POST usually isn't.
+
+Q95: How do you log?
+A: Slf4j interface with Logback implementation. Log levels: ERROR, WARN, INFO, DEBUG.
+
+Q96: What is the Singleton Pattern?
+A: One instance per JVM (or Container). Spring Beans are Singletons by default.
+
+Q97: What is Builder Pattern?
+A: Used via Lombok `@Builder`. Allows clean object creation: `User.builder().name("A").email("B").build()`.
+
+Q98: Why Interface based programming?
+A: Allows swapping implementation. `AuthService` could check LDAP instead of Database without changing Controller code.
+
+Q99: How to prevent SQL Injection?
+A: JPA/Hibernate uses Prepared Statements by default. Never concatenate Strings into SQL queries manually.
+
+Q100: Conclusion/Future Improvements?
+A: Add Refresh Tokens, Google/OAuth2 login, Email Notifications, Payment Gateway Integration (Stripe), and Redis Caching.
+
+================================================================================
+END OF DOCUMENT
+================================================================================

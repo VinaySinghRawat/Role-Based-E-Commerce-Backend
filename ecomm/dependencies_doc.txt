@@ -1,0 +1,30 @@
+# E-Commerce Project Dependencies
+
+## 1. Core Dependencies (Existing)
+*   `spring-boot-starter-web`
+*   `spring-boot-starter-security`
+*   `spring-boot-starter-data-jpa`
+*   `mysql-connector-j`
+*   `lombok`
+
+## 2. JWT (Implemented Manually)
+*   No extra dependency needed. (Handled by javax.crypto)
+
+## 3. Swagger UI / OpenAPI (NEW REQUEST)
+To enable Swagger UI, you **MUST** add this dependency to your `pom.xml`.
+Use version `2.3.0` or higher for Spring Boot 3+.
+
+```xml
+<dependency>
+    <groupId>org.springdoc</groupId>
+    <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+    <version>2.3.0</version>
+</dependency>
+```
+
+**Note:** Since your parent version in pom.xml is `4.0.1` (which implies a bleeding-edge or custom setup), ensuring compatibility might require matching the springdoc version to your specific Spring Framework version. `2.3.0` is standard for Spring Boot 3.2.
+
+---
+## Summary
+After adding the above dependency, update your project (Mvn Update) and run it. 
+Swagger UI will be available at: `http://localhost:8080/swagger-ui/index.html`

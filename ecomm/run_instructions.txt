@@ -1,0 +1,51 @@
+# How to Run the E-Commerce Backend
+
+## Prerequisites
+1.  **Java 17 or 21** installed.
+2.  **MySQL Server** running.
+    *   Database `ecommerce_db` should exist (or use `createDatabaseIfNotExist=true` in url).
+    *   Username: `root`, Password: `Akash@123` (as configured).
+3.  **Maven** (or using `mvnw` wrapper included).
+
+## Steps to Run
+
+### Option 1: Using IDE (Eclipse / IntelliJ / VS Code)
+1.  Open the project.
+2.  Wait for Maven to index/download dependencies.
+3.  Navigate to `src/main/java/com/ecomm/app/ecomm/EcommApplication.java`.
+4.  Right Click -> **Run As** -> **Java Application** (or Spring Boot App).
+
+### Option 2: Using Command Line (Terminal)
+1.  Open terminal in the project root (`d:\courses\0 to 100 anuj apring\workspace 2\ecomm`).
+2.  Run the following command:
+    ```powershell
+    mvn spring-boot:run
+    ```
+    (Or `.\mvnw spring-boot:run` if maven is not installed globally)
+
+## Accessing the Application
+
+*   **API Base URL**: `http://localhost:8080`
+*   **Swagger UI**: `http://localhost:8080/swagger-ui/index.html`
+    *   *Note: You must add the springdoc dependency (see dependencies_doc.txt) for this to work.*
+
+## Testing Authentication
+1.  **Register**: POST to `http://localhost:8080/api/auth/register`
+    ```json
+    {
+      "username": "john_doe",
+      "email": "john@example.com",
+      "password": "password123",
+      "role": ["user"] 
+    }
+    ```
+2.  **Login**: POST to `http://localhost:8080/api/auth/login`
+    ```json
+    {
+      "username": "john_doe",
+      "password": "password123"
+    }
+    ```
+3.  **Copy Token**: Copy the `token` from the response.
+4.  **Access Protected Routes**:
+    *   In Postman/Swagger, add Header: `Authorization: Bearer <your_token_pasted_here>`
